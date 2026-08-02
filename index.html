@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>El Punto Delivery</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Inter:wght@300;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{background:#080808;color:#fff;font-family:Inter,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding-bottom:30px}
+.top{width:100%;max-width:600px;padding:20px 24px;display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:2px;color:#555;text-transform:uppercase}
+.banner{width:100%;max-width:600px;padding:0 16px;margin-top:10px}
+.banner-box{background:radial-gradient(circle at top left,#1e1e1e,#080808);border:1px solid #1e1e1e;border-radius:20px;padding:28px}
+#banner_text{font-size:12px;color:#888;letter-spacing:1px}
+#titulo_grande{font-family:'Cormorant Garamond',serif;font-size:38px;line-height:0.9;margin-top:10px;text-transform:uppercase;font-weight:300}
+#titulo_grande b{color:#d4af37;font-weight:600;display:block}
+.grid{width:100%;max-width:600px;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{border-radius:16px;padding:18px;border:1px solid #1e1e1e;background:#111;color:#fff;cursor:pointer;text-align:left;transition:0.2s}
+.btn small{color:#d4af37;font-size:10px;letter-spacing:2px;display:block;margin-bottom:6px}
+.btn:active{border-color:#d4af37}
+.btn-full{grid-column:1/3;background:linear-gradient(135deg,#d4af37,#b8941f);color:#000;border:none}
+.btn-full small{color:#000;opacity:0.6}
+#carrito_resumen{width:100%;max-width:600px;padding:0 16px;margin-top:10px}
+.card{background:#111;border:1px solid #1e1e1e;border-radius:16px;padding:16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);backdrop-filter:blur(10px);display:none;justify-content:center;align-items:center;z-index:100;padding:16px}
+.modal.active{display:flex}
+.modal-box{width:100%;max-width:500px;background:#111;border:1px solid #222;border-radius:20px;overflow:hidden;max-height:90vh;display:flex;flex-direction:column}
+.modal-head{padding:18px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e1e1e}
+.modal-body{flex:1;overflow:auto}
+.modal-body iframe{width:100%;height:70vh;border:none}
+.img-promo{width:100%;display:block}
+</style>
+</head>
+<body>
+
+<div class="top"><span id="status">EL PUNTO • SAN JACINTO</span><span id="contador">0 PRODUCTOS</span></div>
+
+<div class="banner"><div class="banner-box">
+<div id="banner_text">Cargando banner...</div>
+<h1 id="titulo_grande">Cargando...</h1>
+</div></div>
+
+<div class="grid">
+<button class="btn" onclick="abrirModal('C')"><small>COBERTURA</small>Ver zona de entrega</button>
+<button class="btn" onclick="chateoDirecto()"><small>CHAT DIRECTO</small>WhatsApp</button>
+<button class="btn" onclick="abrirModal('E')"><small>CATÁLOGO</small>Ver productos</button>
+<button class="btn btn-full" onclick="abrirPromo()"><small>PROMOCIÓN DEL DÍA</small>Ver promo de hoy</button>
+</div>
+
+<div id="carrito_resumen">
+<div class="card"><p style="color:#555;font-size:11px;letter-spacing:1px">CARRITO RESUMIDO</p><button onclick="verCarrito()" style="background:none;border:1px solid #d4af37;color:#d4af37;padding:6px 14px;border-radius:20px;font-size:11px;cursor:pointer">VISUALIZAR</button></div>
+<div id="lista_carrito"></div>
+</div>
+
+<!-- MODAL UNIVERSAL -->
+<div id="modal" class="modal" onclick="cerrarModal(event)">
+<div class="modal-box">
+<div class="modal-head"><span id="modal_title" style="font-size:11px;letter-spacing:2px;color:#d4af37"></span><button onclick="document.getElementById('modal').classList.remove('active')" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer">×</button></div>
+<div class="modal-body" id="modal_body"></div>
+</div>
+</div>
+
+<script>
+const SHEET_ID = "1Ps-KB8xCbw9Adbh5kRQJlucTd67ZJxQNlAT3K42Z0Ng";
+const NUMERO_FIJO = "5215644276032";
+let SHEET_DATA = {};
+let carrito = JSON.parse(localStorage.getItem('punto_final'))||[];
+
+async function cargarSheet(){
+  try{
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json`;
+    const res = await fetch(url);
+    const txt = await res.text();
+    const json = JSON.parse(txt.substr(47).slice(0,-2));
+    const rows = json.table.rows;
+    // Asumimos fila 1 = datos. Columna A=0, B=1, C=2, D=3, E=4, F=5, G=6
+    const r = rows[1] ? rows[1].c : rows[0].c; // si tiene encabezado toma fila 2
+    SHEET_DATA = {
+      A: r[0]?.v || "Tu tiendita de la esquina online",
+      B: r[1]?.v || "El Punto\nDelivery",
+      C: r[2]?.v || "https://www.google.com/maps",
+      D: r[3]?.v || "5644276032",
+      E: r[4]?.v || "",
+      F: r[5]?.v || "",
+      G: r[6]?.v || ""
+    };
+    document.getElementById('banner_text').innerText = SHEET_DATA.A;
+    document.getElementById('titulo_grande').innerHTML = SHEET_DATA.B.replace('\n','<b>') + '</b>';
+  }catch(e){
+    console.log("Sheet privado o sin acceso, usando valores por defecto", e);
+    document.getElementById('banner_text').innerText = "Tu tiendita de la esquina - 10 MIN";
+    document.getElementById('titulo_grande').innerHTML = "EL PUNTO <b>DELIVERY</b>";
+    SHEET_DATA = {C:"https://maps.google.com", D:"5644276032", E:"", F:"https://via.placeholder.com/500x500?text=Promo", G:""};
+  }
+  actualizarCarrito();
+}
+
+function abrirModal(tipo){
+  const modal = document.getElementById('modal');
+  const body = document.getElementById('modal_body');
+  const title = document.getElementById('modal_title');
+  let link = tipo==='C' ? SHEET_DATA.C : SHEET_DATA.E;
+  if(!link){ alert('No hay link en la celda '+tipo+' may'); return; }
+  title.innerText = tipo==='C' ? 'COBERTURA' : 'CATÁLOGO';
+  // Si es link de Drive/Sheet lo abre en iframe sin salir de la pagina
+  body.innerHTML = `<iframe src="${link}"></iframe><div style="padding:12px"><button onclick="agregarDesdeLink('${link}')" style="width:100%;background:#d4af37;color:#000;border:none;padding:14px;border-radius:30px;font-weight:600;cursor:pointer">+ AGREGAR AL CARRITO</button></div>`;
+  modal.classList.add('active');
+}
+
+function abrirPromo(){
+  const modal = document.getElementById('modal');
+  const body = document.getElementById('modal_body');
+  document.getElementById('modal_title').innerText = 'PROMOCIÓN DEL DÍA';
+  let img = SHEET_DATA.F;
+  if(!img){ alert('Ponga la URL de la imagen en la celda F may'); return; }
+  body.innerHTML = `<img src="${img}" class="img-promo"><div style="padding:16px"><button onclick="agregarItem('Promo del día - '+img, 0, '${img}')" style="width:100%;background:#f5f3ef;color:#000;border:none;padding:14px;border-radius:30px;font-weight:600;cursor:pointer">AGREGAR AL CARRITO</button></div>`;
+  modal.classList.add('active');
+}
+
+function chateoDirecto(){
+  let num = (SHEET_DATA.D || "5644276032").toString().replace(/\D/g,'');
+  if(!num.startsWith('521')) num = '521' + num;
+  window.open(`https://wa.me/${num}?text=Hola El Punto, quiero info`, '_blank');
+}
+
+function agregarDesdeLink(link){
+  agregarItem('Producto de catálogo', 0, link);
+}
+
+function agregarItem(nombre, precio, ref){
+  carrito.push({nombre, precio: precio||0, ref});
+  localStorage.setItem('punto_final', JSON.stringify(carrito));
+  actualizarCarrito();
+  document.getElementById('modal').classList.remove('active');
+}
+
+function actualizarCarrito(){
+  document.getElementById('contador').innerText = carrito.length + " PRODUCTOS";
+  const cont = document.getElementById('lista_carrito');
+  if(carrito.length===0){ cont.innerHTML=''; return; }
+  cont.innerHTML = carrito.map((p,i)=>`<div class="card"><div><h4 style="font-size:13px">${p.nombre}</h4><p style="font-size:11px;color:#666">${p.ref.substring(0,30)}</p></div><button onclick="eliminar(${i})" style="background:none;border:none;color:#444;font-size:18px;cursor:pointer">×</button></div>`).join('');
+}
+
+function eliminar(i){ carrito.splice(i,1); localStorage.setItem('punto_final', JSON.stringify(carrito)); actualizarCarrito(); }
+
+function verCarrito(){
+  const modal = document.getElementById('modal');
+  const body = document.getElementById('modal_body');
+  document.getElementById('modal_title').innerText = 'CARRITO RESUMIDO';
+  if(carrito.length===0){ body.innerHTML = `<div style="padding:30px;text-align:center;color:#666">Carrito vacío may</div>`; modal.classList.add('active'); return; }
+  let lista = carrito.map(p=>`- ${p.nombre} ${p.ref}`).join('%0A');
+  body.innerHTML = `<div style="padding:16px">${carrito.map(p=>`<div class="card"><span>${p.nombre}</span></div>`).join('')}<button onclick="enviarPedido()" style="width:100%;margin-top:14px;background:#25D366;color:#000;border:none;padding:14px;border-radius:30px;font-weight:600;cursor:pointer">ENVIAR PEDIDO AL 5644276032</button></div>`;
+  modal.classList.add('active');
+}
+
+function enviarPedido(){
+  if(carrito.length===0) return;
+  let texto = "Hola El Punto, quiero pedir:%0A%0A";
+  carrito.forEach(p=> texto+=`• ${p.nombre} - ${p.ref}%0A`);
+  window.open(`https://wa.me/${NUMERO_FIJO}?text=${texto}`, '_blank');
+}
+
+function cerrarModal(e){ if(e.target.id==='modal') e.currentTarget.classList.remove('active'); }
+
+cargarSheet();
+</script>
+</body>
+</html>
